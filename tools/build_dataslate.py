@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Build a dataslate HTML file with the entry list (numbers, titles, locations) filled in.
+"""Build a dataslate HTML file with separate indexes for notes and people.
 
   python3 build_dataslate.py --repo OWNER/REPO --folder <campaign>/Dataslate \
       --name "PERSONAL DATASLATE" [--owner NAME] [--id PATH] --out Dataslate_<campaign>.html [--branch main]
 
-Lists the folder through the public GitHub API (no login) and reads lines 1-2 (title, location) of each CC.EE.txt
-from raw.githubusercontent.com. The repo must be public.
+Lists the folder through the public GitHub API (no login) and reads lines 1-2
+(title, location) of each CC.EE.txt and People-Name.txt. The repo must be public.
 Template: dataslate_template.html next to this script (override with --template).
 """
 import argparse, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
@@ -45,19 +45,28 @@ def main():
     if not isinstance(listing, list):
         sys.exit("%s is not a folder" % folder)
 
-    entries = []
-    found = []
-    for item in listing:
-        m = re.fullmatch(r"(\d{2,})\.(\d{2,})\.txt", item["name"])
-        if item.get("type") == "file" and m:
-            found.append(((int(m.group(1)), int(m.group(2))), m.group(1) + "." + m.group(2), item["name"]))
-    for _, num, fname in sorted(found):
+    def read_header(fname):
         text = get("https://raw.githubusercontent.com/%s/%s/%s/%s?t=%s" % (
             a.repo, urllib.parse.quote(a.branch), urllib.parse.quote(folder), urllib.parse.quote(fname), t))
         lines = text.lstrip("\ufeff").replace("\r\n", "\n").split("\n")
         title = lines[0].strip() if lines else ""
         location = lines[1].strip() if len(lines) > 1 else ""
-        entries.append((num, title, location))
+        return title, location
+
+    entries, people = [], []
+    for item in listing:
+        if item.get("type") != "file":
+            continue
+        fname = item["name"]
+        if re.fullmatch(r"\d{2,}\.\d{2,}\.txt", fname):
+            entries.append((fname[:-4], *read_header(fname)))
+            continue
+        person = re.fullmatch(r"People-([^/]+)\.txt", fname)
+        if person and person.group(1).strip():
+            title, location = read_header(fname)
+            people.append((fname[:-4], title or person.group(1).replace("-", " "), location))
+    entries.sort(key=lambda entry: tuple(map(int, entry[0].split("."))))
+    people.sort(key=lambda person: (person[1].casefold(), person[0]))
 
     def list_dir(path):
         try:
@@ -89,13 +98,16 @@ def main():
         block = block.replace(key, js(val)[1:-1])
     if "/*ENTRIES*/" not in block:
         sys.exit("template CONFIG is missing /*ENTRIES*/")
+    if people and "/*PEOPLE*/" not in block:
+        sys.exit("template CONFIG is missing /*PEOPLE*/")
     block = block.replace("/*ENTRIES*/\n", "".join("  {num: %s, title: %s, location: %s},\n" % (js(n), js(tt), js(loc)) for n, tt, loc in entries))
+    block = block.replace("/*PEOPLE*/\n", "".join("  {stem: %s, title: %s, location: %s},\n" % (js(stem), js(tt), js(loc)) for stem, tt, loc in people))
     out = tpl[:s] + block + tpl[e:]
     if "{{" in out.split("CONFIG: END")[0]:
         sys.exit("unfilled placeholder left in CONFIG")
     with open(a.out, "w", encoding="utf-8") as f:
         f.write(out)
-    print("wrote %s with %d entr%s, ID: %s" % (a.out, len(entries), "y" if len(entries) == 1 else "ies", id_path or "none"))
+    print("wrote %s with %d notes and %d profiles, ID: %s" % (a.out, len(entries), len(people), id_path or "none"))
 
 if __name__ == "__main__":
     main()

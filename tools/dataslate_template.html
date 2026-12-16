@@ -52,6 +52,12 @@
     color:var(--text); background:rgba(10,22,27,.85); border:1px solid var(--line); border-radius:50%; }
   #idClose svg { width:22px; height:22px; }
   #idClose:active { color:#03100e; background:var(--cyan); }
+  .sections { display:flex; gap:4px; padding:4px; margin-top:12px;
+    background:var(--panel); border:1px solid var(--line); border-radius:11px; }
+  .sections[hidden] { display:none; }
+  .sections button { flex:1; min-height:44px; background:transparent; color:var(--dim);
+    border:1px solid transparent; border-radius:7px; font:inherit; font-weight:600; letter-spacing:1px; }
+  .sections button[aria-pressed="true"] { background:#103431; color:var(--cyan); border-color:var(--cyan); }
   .search { width:100%; margin:12px 0 10px; padding:12px 14px; font-size:17px; min-height:48px;
     background:#071216; color:var(--text); border:2px solid var(--line); border-radius:10px; }
   .search:focus { outline:none; border-color:var(--cyan); }
@@ -97,14 +103,18 @@
     </div>
   </header>
 
-  <input id="search" class="search" type="search" placeholder="Search notes…" autocomplete="off" autocapitalize="off">
-  <div id="count" class="count"></div>
+  <div id="sections" class="sections" role="group" aria-label="Dataslate sections" hidden>
+    <button id="notesBtn" type="button" aria-controls="list" aria-pressed="true">Notes</button>
+    <button id="peopleBtn" type="button" aria-controls="list" aria-pressed="false">People</button>
+  </div>
+  <input id="search" class="search" type="search" aria-label="Search notes" placeholder="Search notes…" autocomplete="off" autocapitalize="off">
+  <div id="count" class="count" aria-live="polite"></div>
   <ul id="list" class="list"></ul>
   <div id="none" class="none" style="display:none"></div>
-  <div id="status"></div>
+  <div id="status" role="status"></div>
 
   <section id="note">
-    <div class="tag">ENTRY</div>
+    <div class="tag" id="noteTag">NOTE</div>
     <h2 id="noteTitle"></h2>
     <div id="noteText"></div>
     <img id="noteImg" alt="" style="display:none">
@@ -129,8 +139,9 @@
    ID      ID card picture (.b64), path relative to FOLDER, auto-detected from the ID-* folder; "" hides the ID button
    REPO    GitHub repository, "owner/repo"
    BRANCH  branch to read from (usually "main")
-   FOLDER  folder holding the entries (CC.EE.txt, optional CC.EE.b64)
+   FOLDER  folder holding notes and profiles
    ENTRIES list of {num, title, location}, one per CC.EE.txt, in numeric order
+   PEOPLE  list of {stem, title, location}, one per People-Name.txt, in title order
    ========================================================== */
 var CONFIG = {
   NAME: "{{NAME}}",
@@ -142,6 +153,9 @@ var CONFIG = {
 };
 var ENTRIES = [
 /*ENTRIES*/
+];
+var PEOPLE = [
+/*PEOPLE*/
 ];
 /* ====================== CONFIG: END ====================== */
 
@@ -159,6 +173,10 @@ var noteEl = document.getElementById("note");
 var noteTitleEl = document.getElementById("noteTitle");
 var noteTextEl = document.getElementById("noteText");
 var noteImgEl = document.getElementById("noteImg");
+var notesBtn = document.getElementById("notesBtn");
+var peopleBtn = document.getElementById("peopleBtn");
+var showPeople = false;
+var searches = {notes: "", people: ""};
 
 function setStatus(msg, isErr) {
   statusEl.textContent = msg || "";
@@ -188,11 +206,15 @@ ENTRIES.sort(compareEntries);
 
 function renderList() {
   var q = searchEl.value.trim().toLowerCase();
+  var items = showPeople ? PEOPLE : ENTRIES;
+  var label = showPeople ? "People" : "Notes";
   listEl.innerHTML = "";
   var shown = 0;
-  ENTRIES.forEach(function (entry) {
+  items.forEach(function (entry) {
     var title = String(entry.title || "");
-    if (q && title.toLowerCase().indexOf(q) === -1) return;
+    var terms = title;
+    if (entry.stem) terms += " " + entry.stem.slice("People-".length).replace(/-/g, " ");
+    if (q && terms.toLowerCase().indexOf(q) === -1) return;
     shown++;
     var li = document.createElement("li");
     var span = document.createElement("span");
@@ -201,18 +223,20 @@ function renderList() {
     var btn = document.createElement("button");
     btn.className = "open";
     btn.textContent = "Open";
-    btn.setAttribute("data-num", entry.num);
+    btn.setAttribute("aria-label", "Open " + title);
+    if (entry.stem) btn.setAttribute("data-person", entry.stem);
+    else btn.setAttribute("data-num", entry.num);
     btn.onclick = function () { openEntry(entry); };
     li.appendChild(span);
     li.appendChild(btn);
     listEl.appendChild(li);
   });
-  countEl.textContent = ENTRIES.length ? "ENTRIES: " + shown + " / " + ENTRIES.length : "";
-  if (!ENTRIES.length) {
-    noneEl.textContent = "No entries stored.";
+  countEl.textContent = items.length ? label.toUpperCase() + "  " + shown + " / " + items.length : "";
+  if (!items.length) {
+    noneEl.textContent = showPeople ? "No profiles stored." : "No notes stored.";
     noneEl.style.display = "block";
   } else if (!shown) {
-    noneEl.textContent = "No entries match that search.";
+    noneEl.textContent = showPeople ? "No people match that search." : "No notes match that search.";
     noneEl.style.display = "block";
   } else {
     noneEl.style.display = "none";
@@ -244,7 +268,7 @@ function imageMime(b64) {
   return "image/png";
 }
 
-// CC.EE.txt: line 1 title, line 2 location, blank line, then the text.
+// Notes and profiles use the same two-line header, then a blank line and text.
 function splitEntry(raw) {
   var lines = raw.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").split("\n");
   var body = lines.slice(2);
@@ -260,13 +284,13 @@ function failText(e) {
 var current = 0;
 function openEntry(entry) {
   var token = ++current;
-  var num = String(entry.num);
+  var stem = entry.stem || entry.num;
   var title = String(entry.title || "");
   noteEl.style.display = "none";
   noteImgEl.style.display = "none";
   noteImgEl.removeAttribute("src");
   setStatus("Retrieving: " + title + " \u2026", false);
-  getFile(num + ".txt")
+  getFile(stem + ".txt")
     .then(function (raw) {
       if (token !== current) return null;
       if (raw === null) {
@@ -274,11 +298,15 @@ function openEntry(entry) {
         return null;
       }
       var body = splitEntry(raw);
+      document.getElementById("noteTag").textContent = entry.stem
+        ? "PROFILE" + (entry.location ? " · " + entry.location : "") : "NOTE";
       noteTitleEl.textContent = title;
       noteTextEl.textContent = body;
       noteEl.style.display = "block";
       setStatus("", false);
-      return getFile(num + ".b64").then(function (b64) {
+      noteEl.scrollIntoView({block: "nearest"});
+      if (entry.stem) return;
+      return getFile(stem + ".b64").then(function (b64) {
         if (token !== current || b64 === null) return; // no picture
         b64 = b64.replace(/^data:[^,]*,/, "").replace(/\s+/g, "");
         if (!b64) return;
@@ -297,11 +325,31 @@ function openEntry(entry) {
     });
 }
 
-document.getElementById("closeBtn").onclick = function () {
+function closeEntry() {
   current++;
   noteEl.style.display = "none";
+  noteImgEl.style.display = "none";
+  noteImgEl.removeAttribute("src");
   setStatus("", false);
-};
+}
+document.getElementById("closeBtn").onclick = closeEntry;
+
+function selectSection(people) {
+  if (showPeople === people) return;
+  closeEntry();
+  searches[showPeople ? "people" : "notes"] = searchEl.value;
+  showPeople = people;
+  notesBtn.setAttribute("aria-pressed", String(!people));
+  peopleBtn.setAttribute("aria-pressed", String(people));
+  var prompt = people ? "Search people" : "Search notes";
+  searchEl.placeholder = prompt + "…";
+  searchEl.setAttribute("aria-label", prompt);
+  searchEl.value = searches[people ? "people" : "notes"];
+  renderList();
+}
+notesBtn.onclick = function () { selectSection(false); };
+peopleBtn.onclick = function () { selectSection(true); };
+document.getElementById("sections").hidden = !PEOPLE.length;
 // ID card: fetched only when ID is pressed, then kept in memory.
 (function () {
   var btn = document.getElementById("idBtn");
@@ -347,8 +395,9 @@ document.getElementById("closeBtn").onclick = function () {
   document.getElementById("idClose").onclick = close;
 })();
 
-searchEl.addEventListener("input", renderList);
-renderList();
+searchEl.addEventListener("input", function () { closeEntry(); renderList(); });
+if (!ENTRIES.length && PEOPLE.length) selectSection(true);
+else renderList();
 </script>
 </body>
 </html>

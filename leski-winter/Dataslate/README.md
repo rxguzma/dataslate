@@ -1,29 +1,32 @@
-# Dataslate: GM guide
+# Cam’s dataslate
 
-This folder holds the character's personal dataslate entries. The read-only app shows the list of titles built into it. When the player presses **Open** on a title, the app downloads that entry (and its picture, if any).
+Keep notes and people in `leski-winter/Dataslate/`. The app separates them by filename. It reads the text from GitHub when the player presses **Open**.
 
-## Files
-- `CC.EE.txt`: one entry per file, named by chapter and entry: `01.01.txt`, `01.02.txt`, ... `02.01.txt`. Entries are sorted numerically by chapter, then by entry (`01.10` comes after `01.09`). The number is only used to find the files; it is never shown in the app.
-  - Line 1: the title.
-  - Line 2: the location: the settlement name, a ship name (e.g. `Scorpion`), or blank if the character is outside any settlement.
-  - Line 3: blank.
-  - Line 4 onward: the note text.
-- `CC.EE.b64`: optional picture for entry CC.EE. It is the PNG or JPEG stored as **raw base64 text**, with no `data:` prefix. Example: `base64 -w0 pic.png > 01.03.b64`.
-- ID card: a folder whose name starts with `ID-` (e.g. `ID-Cam/`) holding one `.b64` image; the build finds it automatically and the app shows it from the header `ID` button (no such folder hides the button).
+## Notes
 
-## Network
-The header shows a Wi-Fi icon with the **location of the last entry** (the highest CC.EE). If that location is blank, or there are no entries, it shows "No network".
+Use `CC.EE.txt` for a vow, event, place, deal or reminder. A vow to a person stays in Notes. For example, `01.04.txt` is “Vow to Eveline Thorn”.
 
-## Writing rules
-- Write every entry **in first person, in the character's own voice**, as if the character typed it into a personal device.
-- No chapter numbers in the title or text. No meta or game language (no dice, moves, oracles, GM notes, or "session").
-- Titles are short labels the character would use, such as a person, a place, or a reminder.
+Choose increasing entry numbers with irregular gaps within each chapter, such as `01.04.txt`, `01.18.txt` and `01.22.txt`. A chapter can start above 01. Keep existing numbers, leave gaps open and add updates to the original note. The app sorts by chapter and entry number and hides both numbers.
 
-## Adding an entry
-1. Within the current chapter, use the **next entry number in sequence**; a new chapter starts at `CC.01`. Never reuse or renumber.
-2. Write `CC.EE.txt` in the format above, and `CC.EE.b64` if there is a picture.
-3. Commit them to this folder (`leski-winter/Dataslate/`).
-4. **Rebuild the app** after adding entries and send the new HTML to the player. Only then do new titles appear, and the header network follows the last entry's location:
-   ```
-   python3 tools/build_dataslate.py --repo rxguzma/dataslate --folder leski-winter/Dataslate --name "PERSONAL DATASLATE" --owner "<character>" --out Dataslate_leski-winter.html
-   ```
+## People
+
+Use one `People-First-Last.txt` file per person. For example, `People-Eveline-Thorn.txt` has the title “Eveline Thorn (Annora Sayer)”. Keep that filename across chapters and update the same profile as Cam learns more. Include known aliases in the title so either name works in search. Keep profiles text only.
+
+The People tab lists profiles alphabetically by title. Each tab has its own search. Only the highest numbered note sets the network location. The header shows “No network” if that location is blank or there are no numbered notes.
+
+## Writing the files
+
+1. Put a short title or the person’s name on line 1.
+2. Put the settlement or ship name on line 2. Leave the line blank if there is no location.
+3. Leave line 3 blank.
+4. From line 4 on, write in Cam’s own first-person voice. Include enough detail to remember what happened, what was promised and what is still uncertain. Stick to what Cam knows. Leave out game terms, chapter numbers and GM information.
+
+The existing ID image lives in `ID-Cam/`. The builder detects it automatically. The app also supports optional note pictures as raw PNG or JPEG base64 text in a matching `CC.EE.b64` file without a data URL prefix. Keep Chapter 1 notes text only.
+
+## Publishing changes
+
+Get the player’s approval for GitHub changes. Verify the saved files. Rebuild and send the HTML after changing filenames, titles, locations or the set of files. Body-only updates appear the next time the player opens the file.
+
+```
+python3 tools/build_dataslate.py --repo rxguzma/dataslate --folder leski-winter/Dataslate --name "PERSONAL DATASLATE" --owner "Cam" --out Dataslate_leski-winter.html
+```
