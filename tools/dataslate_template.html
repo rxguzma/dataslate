@@ -16,7 +16,8 @@
   .slate { max-width: 760px; margin: 0 auto; padding: 12px; }
   header { border:2px solid var(--line); border-radius:12px; padding:12px 14px; background:var(--panel);
     box-shadow: inset 0 0 18px rgba(47,230,207,.08); }
-  .brand { display:flex; justify-content:space-between; align-items:baseline; gap:8px; flex-wrap:wrap; }
+  .brand { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+  .brand h1 { flex:1 1 auto; }
   header h1 { margin:0; font-size:22px; letter-spacing:3px; color:var(--cyan); font-weight:700;
     display:flex; align-items:center; gap:10px; min-width:0; max-width:100%; }
   header h1 svg { width:24px; height:24px; flex:none; }
@@ -24,8 +25,19 @@
   header h1.off { color:#557f7b; }
   header h1 .slash { display:none; }
   header h1.off .slash { display:inline; }
-  .owner { margin-top:4px; }
-  .owner { color:var(--amber); font-size:14px; letter-spacing:2px; }
+  button.idbtn { flex:none; min-width:56px; min-height:44px; font-size:16px; font-weight:700; letter-spacing:2px;
+    color:var(--cyan); background:transparent; border:1px solid var(--cyan); border-radius:9px; padding:6px 14px; }
+  button.idbtn:active { color:#03100e; background:var(--cyan); }
+  #idOverlay { display:none; position:fixed; inset:0; z-index:50; background:rgba(2,6,8,.96);
+    flex-direction:column; align-items:center; justify-content:center; gap:12px;
+    padding: calc(env(safe-area-inset-top) + 10px) calc(env(safe-area-inset-right) + 10px) calc(env(safe-area-inset-bottom) + 10px) calc(env(safe-area-inset-left) + 10px); }
+  #idOverlay.open { display:flex; }
+  #idImg { display:none; max-width:100%; max-height:calc(100% - 60px); width:auto; height:auto; object-fit:contain;
+    border:1px solid var(--line); border-radius:8px; }
+  #idMsg { color:var(--dim); font-size:15px; letter-spacing:1px; text-align:center; }
+  #idMsg.err { color:var(--err); font-weight:700; }
+  #idClose { min-height:44px; min-width:110px; font-size:16px; letter-spacing:1px; color:var(--cyan);
+    background:transparent; border:1px solid var(--cyan); border-radius:9px; padding:6px 16px; }
   .search { width:100%; margin:12px 0 10px; padding:12px 14px; font-size:17px; min-height:48px;
     background:#071216; color:var(--text); border:2px solid var(--line); border-radius:10px; }
   .search:focus { outline:none; border-color:var(--cyan); }
@@ -67,8 +79,8 @@
       </svg>
       <span class="netname" id="networkName"></span>
       </h1>
+      <button id="idBtn" class="idbtn" type="button">ID</button>
     </div>
-    <div class="owner" id="ownerName"></div>
   </header>
 
   <input id="search" class="search" type="search" placeholder="Search notes…" autocomplete="off" autocapitalize="off">
@@ -87,11 +99,18 @@
 
 </div>
 
+<div id="idOverlay" role="dialog" aria-modal="true">
+  <img id="idImg" alt="ID">
+  <div id="idMsg"></div>
+  <button id="idClose" type="button">Close</button>
+</div>
+
 <script>
 /* ===================== CONFIG: START =====================
    The build script fills this block. Edit only between these markers.
    NAME    page title only (not shown on screen)
-   OWNER   owner name shown next to it (leave "" to hide)
+   OWNER   page title only (not shown on screen)
+   ID      ID card picture (.b64), path relative to FOLDER, auto-detected from the ID-* folder; "" hides the ID button
    REPO    GitHub repository, "owner/repo"
    BRANCH  branch to read from (usually "main")
    FOLDER  folder holding the entries (CC.EE.txt, optional CC.EE.b64)
@@ -102,7 +121,8 @@ var CONFIG = {
   OWNER: "{{OWNER}}",
   REPO: "{{REPO}}",
   BRANCH: "{{BRANCH}}",
-  FOLDER: "{{FOLDER}}"
+  FOLDER: "{{FOLDER}}",
+  ID: "{{ID}}"
 };
 var ENTRIES = [
 /*ENTRIES*/
@@ -111,9 +131,6 @@ var ENTRIES = [
 
 (function () {
   var name = CONFIG.NAME || "DATASLATE";
-  var ownerEl = document.getElementById("ownerName");
-  ownerEl.textContent = CONFIG.OWNER ? CONFIG.OWNER.toUpperCase() : "";
-  ownerEl.style.display = CONFIG.OWNER ? "" : "none";
   document.title = name + (CONFIG.OWNER ? " // " + CONFIG.OWNER : "");
 })();
 
@@ -269,6 +286,52 @@ document.getElementById("closeBtn").onclick = function () {
   noteEl.style.display = "none";
   setStatus("", false);
 };
+// ID card: fetched only when ID is pressed, then kept in memory.
+(function () {
+  var btn = document.getElementById("idBtn");
+  var overlay = document.getElementById("idOverlay");
+  var img = document.getElementById("idImg");
+  var msg = document.getElementById("idMsg");
+  var idPath = String(CONFIG.ID || "").trim();
+  var cached = null, loading = false;
+  if (!idPath) { btn.style.display = "none"; return; }
+
+  function setMsg(text, isErr) { msg.textContent = text || ""; msg.className = isErr ? "err" : ""; msg.style.display = text ? "" : "none"; }
+  function showCached() { img.src = cached; img.style.display = "block"; setMsg("", false); }
+  function close() { overlay.className = ""; }
+
+  btn.onclick = function () {
+    overlay.className = "open";
+    if (cached) { showCached(); return; }
+    img.style.display = "none";
+    setMsg("Retrieving ID \u2026", false);
+    if (loading) return;
+    loading = true;
+    setMsg("Retrieving ID …", false);
+    getFile(idPath).then(function (b64) {
+      loading = false;
+      if (b64 === null) throw new Error("missing");
+      b64 = b64.replace(/^data:[^,]*,/, "").replace(/\s+/g, "");
+      if (!b64) throw new Error("empty");
+      var url = "data:" + imageMime(b64) + ";base64," + b64;
+      var probe = new Image();
+      probe.onload = function () {
+        cached = url;
+        if (overlay.className === "open") showCached();
+      };
+      probe.onerror = function () {
+        if (overlay.className === "open") { img.style.display = "none"; setMsg("ID unreadable.", true); }
+      };
+      probe.src = url;
+    }).catch(function () {
+      loading = false;
+      if (overlay.className === "open") { img.style.display = "none"; setMsg("ID UNAVAILABLE: could not retrieve the ID.", true); }
+    });
+  };
+  overlay.onclick = close;
+  document.getElementById("idClose").onclick = close;
+})();
+
 searchEl.addEventListener("input", renderList);
 renderList();
 </script>

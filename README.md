@@ -11,6 +11,8 @@ Example: `leski-winter/Dataslate/`.
 
 Entries are named `CC.EE` by chapter and entry (`01.01.txt` is chapter 1, entry 1) and sorted numerically. Each file has the title on line 1, the location on line 2 (a settlement, a ship, or blank), a blank line, then the text.
 
+A campaign folder may also contain one `ID-*` folder (e.g. `ID-Cam/`) with one `.b64` ID card image; the build detects it automatically and the app shows it from an `ID` button in the header.
+
 ## Network
 The app header shows a Wi-Fi icon with the location of the last entry (the highest CC.EE), or "No network" if that location is blank or there are no entries.
 

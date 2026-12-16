@@ -9,6 +9,7 @@ This folder holds the character's personal dataslate entries. The read-only app 
   - Line 3: blank.
   - Line 4 onward: the note text.
 - `CC.EE.b64`: optional picture for entry CC.EE. It is the PNG or JPEG stored as **raw base64 text**, with no `data:` prefix. Example: `base64 -w0 pic.png > 01.03.b64`.
+- ID card: a folder whose name starts with `ID-` (e.g. `ID-Cam/`) holding one `.b64` image; the build finds it automatically and the app shows it from the header `ID` button (no such folder hides the button).
 
 ## Network
 The header shows a Wi-Fi icon with the **location of the last entry** (the highest CC.EE). If that location is blank, or there are no entries, it shows "No network".

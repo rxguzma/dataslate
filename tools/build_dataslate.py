@@ -2,7 +2,7 @@
 """Build a dataslate HTML file with the entry list (numbers, titles, locations) filled in.
 
   python3 build_dataslate.py --repo OWNER/REPO --folder <campaign>/Dataslate \
-      --name "PERSONAL DATASLATE" [--owner NAME] --out Dataslate_<campaign>.html [--branch main]
+      --name "PERSONAL DATASLATE" [--owner NAME] [--id PATH] --out Dataslate_<campaign>.html [--branch main]
 
 Lists the folder through the public GitHub API (no login) and reads lines 1-2 (title, location) of each CC.EE.txt
 from raw.githubusercontent.com. The repo must be public.
@@ -26,6 +26,7 @@ def main():
     ap.add_argument("--folder", required=True)
     ap.add_argument("--name", default="PERSONAL DATASLATE")
     ap.add_argument("--owner", default="")
+    ap.add_argument("--id", default=None, help="optional override: ID card .b64 path relative to --folder (default: auto-detect the first ID-* folder)")
     ap.add_argument("--out", required=True)
     ap.add_argument("--branch", default="main")
     ap.add_argument("--template", default=os.path.join(HERE, "dataslate_template.html"))
@@ -58,11 +59,31 @@ def main():
         location = lines[1].strip() if len(lines) > 1 else ""
         entries.append((num, title, location))
 
+    def list_dir(path):
+        try:
+            d = json.loads(get("https://api.github.com/repos/%s/contents/%s?ref=%s&t=%s" % (
+                a.repo, urllib.parse.quote(path), urllib.parse.quote(a.branch), t)))
+            return d if isinstance(d, list) else []
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                return []
+            sys.exit("Could not list %s/%s: HTTP %s" % (a.repo, path, e.code))
+
+    if a.id is not None:
+        id_path = a.id.strip().lstrip("/")
+    else:
+        id_path = ""
+        id_dirs = sorted(x["name"] for x in listing if isinstance(x, dict) and x.get("type") == "dir" and x["name"].startswith("ID-")) if isinstance(listing, list) else []
+        if id_dirs:
+            b64s = sorted(x["name"] for x in list_dir(folder + "/" + id_dirs[0]) if x.get("type") == "file" and x["name"].lower().endswith(".b64"))
+            if b64s:
+                id_path = id_dirs[0] + "/" + b64s[0]
+
     tpl = open(a.template, encoding="utf-8").read()
     s, e = tpl.index("/* ====="), tpl.index("CONFIG: END")
     block = tpl[s:e]
     for key, val in (("{{NAME}}", a.name), ("{{OWNER}}", a.owner), ("{{REPO}}", a.repo),
-                     ("{{BRANCH}}", a.branch), ("{{FOLDER}}", folder)):
+                     ("{{BRANCH}}", a.branch), ("{{FOLDER}}", folder), ("{{ID}}", id_path)):
         if key not in block:
             sys.exit("template CONFIG is missing " + key)
         block = block.replace(key, js(val)[1:-1])
@@ -74,7 +95,7 @@ def main():
         sys.exit("unfilled placeholder left in CONFIG")
     with open(a.out, "w", encoding="utf-8") as f:
         f.write(out)
-    print("wrote %s with %d entr%s" % (a.out, len(entries), "y" if len(entries) == 1 else "ies"))
+    print("wrote %s with %d entr%s, ID: %s" % (a.out, len(entries), "y" if len(entries) == 1 else "ies", id_path or "none"))
 
 if __name__ == "__main__":
     main()
