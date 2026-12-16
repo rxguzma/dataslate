@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="format-detection" content="telephone=no">
+<title>Dataslate</title>
+<style>
+  :root { --bg:#04090c; --panel:#0a161b; --line:#1c4a52; --cyan:#2fe6cf; --amber:#ffb347; --text:#d8f6f1; --dim:#7fb3ad; --err:#ff5a5a; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html { -webkit-text-size-adjust: 100%; }
+  html, body { margin:0; padding:0; background:var(--bg); color:var(--text);
+    font-family: -apple-system, "Helvetica Neue", Menlo, monospace; font-size:17px; }
+  body { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    background-image: repeating-linear-gradient(0deg, rgba(47,230,207,.025) 0 1px, transparent 1px 3px); }
+  .slate { max-width: 760px; margin: 0 auto; padding: 12px; }
+  header { border:2px solid var(--line); border-radius:12px; padding:12px 14px; background:var(--panel);
+    box-shadow: inset 0 0 18px rgba(47,230,207,.08); }
+  .brand { display:flex; justify-content:space-between; align-items:baseline; gap:8px; flex-wrap:wrap; }
+  header h1 { margin:0; font-size:22px; letter-spacing:3px; color:var(--cyan); font-weight:700; }
+  .owner { color:var(--amber); font-size:14px; letter-spacing:2px; }
+  .sysline { margin-top:6px; font-size:12px; letter-spacing:1.5px; color:var(--dim); display:flex; justify-content:space-between; }
+  .sysline .ok::before { content:"\25CF "; color:var(--cyan); }
+  .search { width:100%; margin:12px 0 10px; padding:12px 14px; font-size:17px; min-height:48px;
+    background:#071216; color:var(--text); border:2px solid var(--line); border-radius:10px; }
+  .search:focus { outline:none; border-color:var(--cyan); }
+  .count { font-size:12px; letter-spacing:2px; color:var(--dim); margin:0 4px 8px; }
+  ul.list { list-style:none; margin:0; padding:0; }
+  ul.list li { display:flex; align-items:center; justify-content:space-between; gap:10px;
+    padding:8px 10px 8px 12px; margin-bottom:8px; background:var(--panel); border:1px solid var(--line);
+    border-left:3px solid var(--cyan); border-radius:10px; }
+  ul.list li .t { font-size:17px; word-break:break-word; }
+  button.open { min-width:88px; min-height:46px; font-size:17px; font-weight:700; letter-spacing:1px;
+    color:#03100e; background:var(--cyan); border:none; border-radius:9px; padding:8px 16px; }
+  button.open:active { background:var(--amber); }
+  .none, .empty { color:var(--dim); padding:18px 12px; text-align:center; border:1px dashed var(--line); border-radius:10px; letter-spacing:1px; }
+  #note { display:none; margin-top:16px; border:2px solid var(--cyan); border-radius:12px; background:var(--panel); padding:14px; }
+  #note .tag { font-size:11px; letter-spacing:2px; color:var(--dim); margin-bottom:6px; }
+  #note h2 { margin:0 0 10px; color:var(--amber); font-size:20px; word-break:break-word; }
+  #noteText { white-space:pre-wrap; line-height:1.5; font-size:17px; }
+  #noteImg { display:block; max-width:100%; height:auto; margin-top:14px; border:1px solid var(--line); border-radius:6px; }
+  button.close { margin-top:14px; min-height:44px; min-width:100px; font-size:16px; letter-spacing:1px; color:var(--cyan);
+    background:transparent; border:1px solid var(--cyan); border-radius:9px; padding:6px 16px; }
+  #status { margin-top:12px; color:var(--dim); font-size:15px; letter-spacing:.5px; }
+  #status.err { color:var(--err); font-weight:700; }
+  footer { margin:18px 0 4px; text-align:center; font-size:11px; letter-spacing:2px; color:#4d7a76; }
+  @media (orientation: landscape) and (max-height: 430px) {
+    .slate { padding: 8px 14px; }
+    header { padding: 8px 12px; }
+    .search { margin: 8px 0 8px; min-height: 46px; padding: 8px 14px; }
+    ul.list li { margin-bottom: 6px; padding: 5px 10px; }
+  }
+</style>
+</head>
+<body>
+<div class="slate">
+  <header>
+    <div class="brand">
+      <h1 id="deviceName">DATASLATE</h1>
+      <div class="owner" id="ownerName"></div>
+    </div>
+    <div class="sysline"><span class="ok">LOCAL ARCHIVE</span><span>READ ONLY</span></div>
+  </header>
+
+  <input id="search" class="search" type="search" placeholder="Search notes…" autocomplete="off" autocapitalize="off">
+  <div id="count" class="count"></div>
+  <ul id="list" class="list"></ul>
+  <div id="none" class="none" style="display:none"></div>
+  <div id="status"></div>
+
+  <section id="note">
+    <div class="tag">ENTRY</div>
+    <h2 id="noteTitle"></h2>
+    <div id="noteText"></div>
+    <img id="noteImg" alt="" style="display:none">
+    <div><button id="closeBtn" class="close">Close</button></div>
+  </section>
+
+  <footer id="footerLine">DATASLATE</footer>
+</div>
+
+<script>
+/* ===================== CONFIG: START =====================
+   The build script fills this block. Edit only between these markers.
+   NAME    device name shown at the top
+   OWNER   owner name shown next to it (leave "" to hide)
+   REPO    GitHub repository, "owner/repo"
+   BRANCH  branch to read from (usually "main")
+   FOLDER  folder holding the entries (NNN.txt, optional NNN.b64)
+   ENTRIES list of {num, title}, one per NNN.txt
+   ========================================================== */
+var CONFIG = {
+  NAME: "{{NAME}}",
+  OWNER: "{{OWNER}}",
+  REPO: "{{REPO}}",
+  BRANCH: "{{BRANCH}}",
+  FOLDER: "{{FOLDER}}"
+};
+var ENTRIES = [
+/*ENTRIES*/
+];
+/* ====================== CONFIG: END ====================== */
+
+(function () {
+  var name = CONFIG.NAME || "DATASLATE";
+  document.getElementById("deviceName").textContent = name;
+  var ownerEl = document.getElementById("ownerName");
+  ownerEl.textContent = CONFIG.OWNER ? CONFIG.OWNER.toUpperCase() + " // PERSONAL" : "";
+  ownerEl.style.display = CONFIG.OWNER ? "" : "none";
+  document.getElementById("footerLine").textContent = name + (CONFIG.OWNER ? " // " + CONFIG.OWNER.toUpperCase() : "");
+  document.title = name + (CONFIG.OWNER ? " // " + CONFIG.OWNER : "");
+})();
+
+var listEl = document.getElementById("list");
+var searchEl = document.getElementById("search");
+var noneEl = document.getElementById("none");
+var countEl = document.getElementById("count");
+var statusEl = document.getElementById("status");
+var noteEl = document.getElementById("note");
+var noteTitleEl = document.getElementById("noteTitle");
+var noteTextEl = document.getElementById("noteText");
+var noteImgEl = document.getElementById("noteImg");
+
+function setStatus(msg, isErr) {
+  statusEl.textContent = msg || "";
+  statusEl.className = isErr ? "err" : "";
+}
+
+function renderList() {
+  var q = searchEl.value.trim().toLowerCase();
+  listEl.innerHTML = "";
+  var shown = 0;
+  ENTRIES.forEach(function (entry) {
+    var title = String(entry.title || "");
+    if (q && title.toLowerCase().indexOf(q) === -1) return;
+    shown++;
+    var li = document.createElement("li");
+    var span = document.createElement("span");
+    span.className = "t";
+    span.textContent = title;
+    var btn = document.createElement("button");
+    btn.className = "open";
+    btn.textContent = "Open";
+    btn.setAttribute("data-num", entry.num);
+    btn.onclick = function () { openEntry(entry); };
+    li.appendChild(span);
+    li.appendChild(btn);
+    listEl.appendChild(li);
+  });
+  countEl.textContent = ENTRIES.length ? "ENTRIES: " + shown + " / " + ENTRIES.length : "";
+  if (!ENTRIES.length) {
+    noneEl.textContent = "No entries stored.";
+    noneEl.style.display = "block";
+  } else if (!shown) {
+    noneEl.textContent = "No entries match that search.";
+    noneEl.style.display = "block";
+  } else {
+    noneEl.style.display = "none";
+  }
+}
+
+function apiUrl(file) {
+  var folder = String(CONFIG.FOLDER || "").replace(/^\/+|\/+$/g, "");
+  var path = (folder ? folder + "/" : "") + file;
+  path = path.split("/").map(encodeURIComponent).join("/");
+  return "https://raw.githubusercontent.com/" + CONFIG.REPO + "/" + encodeURIComponent(CONFIG.BRANCH || "main") + "/" + path + "?t=" + Date.now();
+}
+
+// Returns the file text, or null when the file does not exist (404).
+function getFile(file) {
+  return fetch(apiUrl(file), { cache: "no-store" })
+    .then(function (res) {
+      if (res.status === 404) return null;
+      if (!res.ok) { var e = new Error("HTTP " + res.status); e.http = res.status; throw e; }
+      return res.text();
+    });
+}
+
+function imageMime(b64) {
+  if (b64.indexOf("iVBORw0KGgo") === 0) return "image/png";
+  if (b64.indexOf("/9j/") === 0) return "image/jpeg";
+  if (b64.indexOf("R0lGOD") === 0) return "image/gif";
+  if (b64.indexOf("UklGR") === 0) return "image/webp";
+  return "image/png";
+}
+
+function splitEntry(raw) {
+  var text = raw.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+  var nl = text.indexOf("\n");
+  if (nl === -1) return { title: text.trim(), body: "" };
+  var title = text.slice(0, nl).trim();
+  var body = text.slice(nl + 1).replace(/^\n+/, "").replace(/\s+$/, "");
+  return { title: title, body: body };
+}
+
+function failText(e) {
+  if (e.http === 401 || e.http === 403) return "LINK FAILURE: access denied (HTTP " + e.http + ").";
+  return "LINK FAILURE: could not retrieve the entry (" + (e.http ? "HTTP " + e.http : "no connection") + ").";
+}
+
+var current = 0;
+function openEntry(entry) {
+  var token = ++current;
+  var num = String(entry.num);
+  var title = String(entry.title || "");
+  noteEl.style.display = "none";
+  noteImgEl.style.display = "none";
+  noteImgEl.removeAttribute("src");
+  setStatus("Retrieving: " + title + " \u2026", false);
+  getFile(num + ".txt")
+    .then(function (raw) {
+      if (token !== current) return null;
+      if (raw === null) {
+        setStatus("ERROR: \u201C" + title + "\u201D was not found in storage.", true);
+        return null;
+      }
+      var parts = splitEntry(raw);
+      noteTitleEl.textContent = parts.title || title;
+      noteTextEl.textContent = parts.body;
+      noteEl.style.display = "block";
+      setStatus("", false);
+      return getFile(num + ".b64").then(function (b64) {
+        if (token !== current || b64 === null) return; // no picture
+        b64 = b64.replace(/^data:[^,]*,/, "").replace(/\s+/g, "");
+        if (!b64) return;
+        noteImgEl.onload = function () { if (token === current) noteImgEl.style.display = "block"; };
+        noteImgEl.onerror = function () { if (token === current) setStatus("Entry opened, but its picture is unreadable.", true); };
+        noteImgEl.alt = title;
+        noteImgEl.src = "data:" + imageMime(b64) + ";base64," + b64;
+      }, function (e) {
+        if (token === current) setStatus("Entry opened, but its picture could not be retrieved (" + (e.http ? "HTTP " + e.http : "no connection") + ").", true);
+      });
+    })
+    .catch(function (e) {
+      if (token !== current) return;
+      noteEl.style.display = "none";
+      setStatus(failText(e), true);
+    });
+}
+
+document.getElementById("closeBtn").onclick = function () {
+  current++;
+  noteEl.style.display = "none";
+  setStatus("", false);
+};
+searchEl.addEventListener("input", renderList);
+renderList();
+</script>
+</body>
+</html>
