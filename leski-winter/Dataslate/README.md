@@ -7,6 +7,7 @@ This folder holds the character's personal dataslate entries. The read-only app 
   - Line 1: the title.
   - Line 2: blank.
   - Line 3 onward: the note text.
+- `network.txt`: one line, the Wi-Fi network name the dataslate shows (a settlement or ship name, e.g. `Scorpion`). Leave it blank for no network. The GM updates `network.txt` whenever the character enters or leaves a settlement or ship. No rebuild is needed.
 - `NNN.b64`: optional picture for entry NNN. It is the PNG or JPEG stored as **raw base64 text**, with no `data:` prefix. Example: `base64 -w0 pic.png > 003.b64`.
 
 ## Writing rules

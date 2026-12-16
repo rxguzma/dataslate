@@ -19,8 +19,13 @@
   .brand { display:flex; justify-content:space-between; align-items:baseline; gap:8px; flex-wrap:wrap; }
   header h1 { margin:0; font-size:22px; letter-spacing:3px; color:var(--cyan); font-weight:700; }
   .owner { color:var(--amber); font-size:14px; letter-spacing:2px; }
-  .sysline { margin-top:6px; font-size:12px; letter-spacing:1.5px; color:var(--dim); display:flex; justify-content:space-between; }
-  .sysline .ok::before { content:"\25CF "; color:var(--cyan); }
+  .sysline { margin-top:6px; font-size:12px; letter-spacing:1.5px; color:var(--dim); display:flex; align-items:center; gap:6px; min-height:16px; }
+  .sysline svg { width:16px; height:16px; flex:none; color:var(--cyan); }
+  .sysline.off { color:#557f7b; }
+  .sysline.off svg { color:#557f7b; }
+  .sysline .slash { display:none; }
+  .sysline.off .slash { display:inline; }
+  .sysline .netname { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .search { width:100%; margin:12px 0 10px; padding:12px 14px; font-size:17px; min-height:48px;
     background:#071216; color:var(--text); border:2px solid var(--line); border-radius:10px; }
   .search:focus { outline:none; border-color:var(--cyan); }
@@ -43,7 +48,6 @@
     background:transparent; border:1px solid var(--cyan); border-radius:9px; padding:6px 16px; }
   #status { margin-top:12px; color:var(--dim); font-size:15px; letter-spacing:.5px; }
   #status.err { color:var(--err); font-weight:700; }
-  footer { margin:18px 0 4px; text-align:center; font-size:11px; letter-spacing:2px; color:#4d7a76; }
   @media (orientation: landscape) and (max-height: 430px) {
     .slate { padding: 8px 14px; }
     header { padding: 8px 12px; }
@@ -58,6 +62,13 @@
     <div class="brand">
       <h1 id="deviceName">DATASLATE</h1>
       <div class="owner" id="ownerName"></div>
+    </div>
+    <div class="sysline off" id="network">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <path d="M2.5 9.5a14 14 0 0 1 19 0"/><path d="M5.5 12.8a9.5 9.5 0 0 1 13 0"/><path d="M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19" r="0.6" fill="currentColor"/>
+        <line class="slash" x1="3" y1="3" x2="21" y2="21"/>
+      </svg>
+      <span class="netname" id="networkName"></span>
     </div>
   </header>
 
@@ -240,6 +251,16 @@ document.getElementById("closeBtn").onclick = function () {
   noteEl.style.display = "none";
   setStatus("", false);
 };
+// Network indicator: reads network.txt on load. Blank, missing, or unreachable = "No network". Never an error.
+function showNetwork(name) {
+  var el = document.getElementById("network");
+  var label = document.getElementById("networkName");
+  name = (name || "").replace(/^\uFEFF/, "").split(/\r?\n/)[0].trim();
+  label.textContent = name || "No network";
+  el.className = name ? "sysline" : "sysline off";
+}
+getFile("network.txt").then(showNetwork, function () { showNetwork(""); });
+
 searchEl.addEventListener("input", renderList);
 renderList();
 </script>
