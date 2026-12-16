@@ -76,7 +76,6 @@
     <div><button id="closeBtn" class="close">Close</button></div>
   </section>
 
-  <footer id="footerLine">DATASLATE</footer>
 </div>
 
 <script>
@@ -105,9 +104,8 @@ var ENTRIES = [
   var name = CONFIG.NAME || "DATASLATE";
   document.getElementById("deviceName").textContent = name;
   var ownerEl = document.getElementById("ownerName");
-  ownerEl.textContent = CONFIG.OWNER ? CONFIG.OWNER.toUpperCase() + " // PERSONAL" : "";
+  ownerEl.textContent = CONFIG.OWNER ? CONFIG.OWNER.toUpperCase() : "";
   ownerEl.style.display = CONFIG.OWNER ? "" : "none";
-  document.getElementById("footerLine").textContent = name + (CONFIG.OWNER ? " // " + CONFIG.OWNER.toUpperCase() : "");
   document.title = name + (CONFIG.OWNER ? " // " + CONFIG.OWNER : "");
 })();
 
