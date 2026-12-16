@@ -97,7 +97,8 @@
         "01.29",
         "01.30",
         "01.45"
-      ]
+      ],
+      "assetOrder": 2
     },
     "01.27.txt": {
       "related": [
@@ -129,6 +130,9 @@
     "00.00.txt": {
       "pinned": true,
       "format": "assessment"
+    },
+    "Assets-Ixian-Optical-Prosthetic.txt": {
+      "assetOrder": 1
     }
   },
   "navigation": {
