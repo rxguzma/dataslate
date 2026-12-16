@@ -76,6 +76,12 @@
     "People-Caerson-Barker.txt": {
       "ranges": [
         "01"
+      ],
+      "attachments": [
+        {
+          "title": "Darkwing",
+          "file": "People-Caerson-Barker.b64"
+        }
       ]
     },
     "People-Perchance-Maintenance.txt": {
