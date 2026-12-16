@@ -17,15 +17,15 @@
   header { border:2px solid var(--line); border-radius:12px; padding:12px 14px; background:var(--panel);
     box-shadow: inset 0 0 18px rgba(47,230,207,.08); }
   .brand { display:flex; justify-content:space-between; align-items:baseline; gap:8px; flex-wrap:wrap; }
-  header h1 { margin:0; font-size:22px; letter-spacing:3px; color:var(--cyan); font-weight:700; }
+  header h1 { margin:0; font-size:22px; letter-spacing:3px; color:var(--cyan); font-weight:700;
+    display:flex; align-items:center; gap:10px; min-width:0; max-width:100%; }
+  header h1 svg { width:24px; height:24px; flex:none; }
+  header h1 .netname { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  header h1.off { color:#557f7b; }
+  header h1 .slash { display:none; }
+  header h1.off .slash { display:inline; }
+  .owner { margin-top:4px; }
   .owner { color:var(--amber); font-size:14px; letter-spacing:2px; }
-  .sysline { margin-top:6px; font-size:12px; letter-spacing:1.5px; color:var(--dim); display:flex; align-items:center; gap:6px; min-height:16px; }
-  .sysline svg { width:16px; height:16px; flex:none; color:var(--cyan); }
-  .sysline.off { color:#557f7b; }
-  .sysline.off svg { color:#557f7b; }
-  .sysline .slash { display:none; }
-  .sysline.off .slash { display:inline; }
-  .sysline .netname { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .search { width:100%; margin:12px 0 10px; padding:12px 14px; font-size:17px; min-height:48px;
     background:#071216; color:var(--text); border:2px solid var(--line); border-radius:10px; }
   .search:focus { outline:none; border-color:var(--cyan); }
@@ -60,16 +60,15 @@
 <div class="slate">
   <header>
     <div class="brand">
-      <h1 id="deviceName">DATASLATE</h1>
-      <div class="owner" id="ownerName"></div>
-    </div>
-    <div class="sysline off" id="network">
+      <h1 class="off" id="network">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
         <path d="M2.5 9.5a14 14 0 0 1 19 0"/><path d="M5.5 12.8a9.5 9.5 0 0 1 13 0"/><path d="M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19" r="0.6" fill="currentColor"/>
         <line class="slash" x1="3" y1="3" x2="21" y2="21"/>
       </svg>
       <span class="netname" id="networkName"></span>
+      </h1>
     </div>
+    <div class="owner" id="ownerName"></div>
   </header>
 
   <input id="search" class="search" type="search" placeholder="Search notes…" autocomplete="off" autocapitalize="off">
@@ -91,12 +90,12 @@
 <script>
 /* ===================== CONFIG: START =====================
    The build script fills this block. Edit only between these markers.
-   NAME    device name shown at the top
+   NAME    page title only (not shown on screen)
    OWNER   owner name shown next to it (leave "" to hide)
    REPO    GitHub repository, "owner/repo"
    BRANCH  branch to read from (usually "main")
-   FOLDER  folder holding the entries (NNN.txt, optional NNN.b64)
-   ENTRIES list of {num, title}, one per NNN.txt
+   FOLDER  folder holding the entries (CC.EE.txt, optional CC.EE.b64)
+   ENTRIES list of {num, title, location}, one per CC.EE.txt, in numeric order
    ========================================================== */
 var CONFIG = {
   NAME: "{{NAME}}",
@@ -112,7 +111,6 @@ var ENTRIES = [
 
 (function () {
   var name = CONFIG.NAME || "DATASLATE";
-  document.getElementById("deviceName").textContent = name;
   var ownerEl = document.getElementById("ownerName");
   ownerEl.textContent = CONFIG.OWNER ? CONFIG.OWNER.toUpperCase() : "";
   ownerEl.style.display = CONFIG.OWNER ? "" : "none";
@@ -133,6 +131,27 @@ function setStatus(msg, isErr) {
   statusEl.textContent = msg || "";
   statusEl.className = isErr ? "err" : "";
 }
+
+function numKey(num) {
+  return String(num).split(".").map(function (p) { var n = parseInt(p, 10); return isNaN(n) ? 0 : n; });
+}
+function compareEntries(a, b) {
+  var ka = numKey(a.num), kb = numKey(b.num);
+  for (var i = 0; i < Math.max(ka.length, kb.length); i++) {
+    var d = (ka[i] || 0) - (kb[i] || 0);
+    if (d) return d;
+  }
+  return 0;
+}
+ENTRIES.sort(compareEntries);
+
+// Header title = Wi-Fi icon + location of the last (highest) entry. Blank or no entries = "No network".
+(function () {
+  var last = ENTRIES.length ? ENTRIES[ENTRIES.length - 1] : null;
+  var loc = last ? String(last.location || "").trim() : "";
+  document.getElementById("networkName").textContent = loc || "No network";
+  document.getElementById("network").className = loc ? "" : "off";
+})();
 
 function renderList() {
   var q = searchEl.value.trim().toLowerCase();
@@ -192,13 +211,12 @@ function imageMime(b64) {
   return "image/png";
 }
 
+// CC.EE.txt: line 1 title, line 2 location, blank line, then the text.
 function splitEntry(raw) {
-  var text = raw.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
-  var nl = text.indexOf("\n");
-  if (nl === -1) return { title: text.trim(), body: "" };
-  var title = text.slice(0, nl).trim();
-  var body = text.slice(nl + 1).replace(/^\n+/, "").replace(/\s+$/, "");
-  return { title: title, body: body };
+  var lines = raw.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").split("\n");
+  var body = lines.slice(2);
+  while (body.length && body[0].trim() === "") body.shift();
+  return body.join("\n").replace(/\s+$/, "");
 }
 
 function failText(e) {
@@ -222,9 +240,9 @@ function openEntry(entry) {
         setStatus("ERROR: \u201C" + title + "\u201D was not found in storage.", true);
         return null;
       }
-      var parts = splitEntry(raw);
-      noteTitleEl.textContent = parts.title || title;
-      noteTextEl.textContent = parts.body;
+      var body = splitEntry(raw);
+      noteTitleEl.textContent = title;
+      noteTextEl.textContent = body;
       noteEl.style.display = "block";
       setStatus("", false);
       return getFile(num + ".b64").then(function (b64) {
@@ -251,16 +269,6 @@ document.getElementById("closeBtn").onclick = function () {
   noteEl.style.display = "none";
   setStatus("", false);
 };
-// Network indicator: reads network.txt on load. Blank, missing, or unreachable = "No network". Never an error.
-function showNetwork(name) {
-  var el = document.getElementById("network");
-  var label = document.getElementById("networkName");
-  name = (name || "").replace(/^\uFEFF/, "").split(/\r?\n/)[0].trim();
-  label.textContent = name || "No network";
-  el.className = name ? "sysline" : "sysline off";
-}
-getFile("network.txt").then(showNetwork, function () { showNetwork(""); });
-
 searchEl.addEventListener("input", renderList);
 renderList();
 </script>

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Build a dataslate HTML file with the entry list (numbers + titles) filled in.
+"""Build a dataslate HTML file with the entry list (numbers, titles, locations) filled in.
 
   python3 build_dataslate.py --repo OWNER/REPO --folder <campaign>/Dataslate \
       --name "PERSONAL DATASLATE" [--owner NAME] --out Dataslate_<campaign>.html [--branch main]
 
-Lists the folder through the public GitHub API (no login) and reads line 1 of each NNN.txt
+Lists the folder through the public GitHub API (no login) and reads lines 1-2 (title, location) of each CC.EE.txt
 from raw.githubusercontent.com. The repo must be public.
 Template: dataslate_template.html next to this script (override with --template).
 """
@@ -45,14 +45,18 @@ def main():
         sys.exit("%s is not a folder" % folder)
 
     entries = []
-    for item in sorted(listing, key=lambda x: x["name"]):
-        m = re.fullmatch(r"(\d{3,})\.txt", item["name"])
-        if item.get("type") != "file" or not m:
-            continue
+    found = []
+    for item in listing:
+        m = re.fullmatch(r"(\d{2,})\.(\d{2,})\.txt", item["name"])
+        if item.get("type") == "file" and m:
+            found.append(((int(m.group(1)), int(m.group(2))), m.group(1) + "." + m.group(2), item["name"]))
+    for _, num, fname in sorted(found):
         text = get("https://raw.githubusercontent.com/%s/%s/%s/%s?t=%s" % (
-            a.repo, urllib.parse.quote(a.branch), urllib.parse.quote(folder), urllib.parse.quote(item["name"]), t))
-        title = text.lstrip("\ufeff").splitlines()[0].strip() if text.strip() else ""
-        entries.append((m.group(1), title))
+            a.repo, urllib.parse.quote(a.branch), urllib.parse.quote(folder), urllib.parse.quote(fname), t))
+        lines = text.lstrip("\ufeff").replace("\r\n", "\n").split("\n")
+        title = lines[0].strip() if lines else ""
+        location = lines[1].strip() if len(lines) > 1 else ""
+        entries.append((num, title, location))
 
     tpl = open(a.template, encoding="utf-8").read()
     s, e = tpl.index("/* ====="), tpl.index("CONFIG: END")
@@ -64,7 +68,7 @@ def main():
         block = block.replace(key, js(val)[1:-1])
     if "/*ENTRIES*/" not in block:
         sys.exit("template CONFIG is missing /*ENTRIES*/")
-    block = block.replace("/*ENTRIES*/\n", "".join("  {num: %s, title: %s},\n" % (js(n), js(tt)) for n, tt in entries))
+    block = block.replace("/*ENTRIES*/\n", "".join("  {num: %s, title: %s, location: %s},\n" % (js(n), js(tt), js(loc)) for n, tt, loc in entries))
     out = tpl[:s] + block + tpl[e:]
     if "{{" in out.split("CONFIG: END")[0]:
         sys.exit("unfilled placeholder left in CONFIG")
