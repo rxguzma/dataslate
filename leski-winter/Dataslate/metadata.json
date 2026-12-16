@@ -134,5 +134,9 @@
       "pinned": true,
       "format": "assessment"
     }
+  },
+  "navigation": {
+    "currentSettlement": "Perchance Station",
+    "previousSettlement": "Koshiba Landing"
   }
 }
