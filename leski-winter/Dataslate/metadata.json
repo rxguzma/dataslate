@@ -74,6 +74,14 @@
       "ranges": [
         "01"
       ]
+    },
+    "Assets-Scorpion.txt": {
+      "attachments": [
+        {
+          "title": "Scorpion",
+          "file": "Assets-Scorpion.b64"
+        }
+      ]
     }
   }
 }
