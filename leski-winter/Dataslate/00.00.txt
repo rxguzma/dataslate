@@ -1,0 +1,19 @@
+Personal Assessment
+Perchance Station
+
+## APTITUDE PROFILE
+Edge: 2 | 5
+Heart: 1 | 5
+Iron: 1 | 5
+Shadow: 3 | 5
+Wits: 2 | 5
+
+## OPERATIONAL CONDITION
+Health: 5 | 5
+Spirit: 5 | 5
+Supply: 3 | 5
+Ship integrity: 5 | 5
+Momentum: +5 | 10 | amber
+
+## ACTIVE IMPAIRMENTS
+None
