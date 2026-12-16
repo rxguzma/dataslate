@@ -1,0 +1,79 @@
+{
+  "vows": {
+    "01.04": {
+      "label": "Rescue Talia Thorn",
+      "status": "closed"
+    },
+    "01.22": {
+      "label": "Relocate the Thorns",
+      "status": "closed"
+    },
+    "01.48": {
+      "label": "My own syndicate",
+      "rank": "epic",
+      "status": "open"
+    }
+  },
+  "entries": {
+    "01.04.txt": {
+      "vows": [
+        "01.04"
+      ]
+    },
+    "01.22.txt": {
+      "vows": [
+        "01.22"
+      ]
+    },
+    "01.48.txt": {
+      "vows": [
+        "01.48"
+      ]
+    },
+    "People-Severinus-Malek.txt": {
+      "vows": [
+        "01.04"
+      ],
+      "ranges": [
+        "01"
+      ]
+    },
+    "People-Doran-Thorn.txt": {
+      "vows": [
+        "01.04"
+      ],
+      "ranges": [
+        "01"
+      ]
+    },
+    "People-Gavin-Talin.txt": {
+      "ranges": [
+        "01"
+      ]
+    },
+    "People-Thorn-Family.txt": {
+      "vows": [
+        "01.04",
+        "01.22"
+      ],
+      "ranges": [
+        "01"
+      ],
+      "members": [
+        "Eveline Thorn (Annora Sayer)",
+        "Kieran Thorn (Kieran Sayer)",
+        "Talia Thorn (Ria Sayer)"
+      ]
+    },
+    "People-Caerson-Barker.txt": {
+      "ranges": [
+        "01"
+      ]
+    },
+    "People-Perchance-Maintenance.txt": {
+      "ranges": [
+        "01"
+      ]
+    }
+  }
+}
