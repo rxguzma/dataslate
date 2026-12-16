@@ -137,6 +137,7 @@
   },
   "navigation": {
     "currentSettlement": "Perchance Station",
-    "previousSettlement": "Koshiba Landing"
+    "previousSettlement": "Koshiba Landing",
+    "currentChapter": "02"
   }
 }
